@@ -79,6 +79,11 @@ function renderTimeline() {
 function toggleTimeline() {
   const panel = document.getElementById('timeline-panel');
   if (!panel) return;
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    const open = document.body.classList.toggle('mobile-timeline-open');
+    if (open) renderTimeline();
+    return;
+  }
   panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
   if (panel.style.display === 'block') renderTimeline();
 }
@@ -303,11 +308,30 @@ function shareLocation() {
 
 function toggleMobileSheet() {
   if (!window.matchMedia('(max-width: 767px)').matches) return;
-  const hidden = document.body.classList.toggle('mobile-sheet-hidden');
+  const open = document.body.classList.toggle('mobile-sheet-open');
   const toggle = document.getElementById('mobile-sheet-toggle');
-  if (toggle) toggle.textContent = hidden ? 'Show assets' : 'Hide assets';
-  if (toggle) toggle.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+  if (toggle) toggle.textContent = open ? 'Hide assets' : 'Show assets';
+  if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   setTimeout(() => map.invalidateSize(), 0);
+}
+
+function toggleMobileActions() {
+  const actions = document.getElementById('mobile-actions');
+  const button = document.getElementById('mobile-actions-main');
+  if (!actions || !button) return;
+  const open = actions.classList.toggle('open');
+  button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  button.setAttribute('aria-label', open ? 'Close quick actions' : 'Open quick actions');
+}
+
+function closeMobileActions() {
+  const actions = document.getElementById('mobile-actions');
+  const button = document.getElementById('mobile-actions-main');
+  if (actions) actions.classList.remove('open');
+  if (button) {
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', 'Open quick actions');
+  }
 }
 
 function stopLocationTracking() {

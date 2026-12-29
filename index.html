@@ -45,33 +45,55 @@
     #timeline-panel{position:absolute;left:16px;top:16px;z-index:500;width:min(340px,calc(100% - 32px));max-height:42%;display:none}
     #timeline-list{max-height:240px;overflow:auto}
     .mobile-sheet-toggle{display:none}
+    #mobile-nav{display:none}
+    #mobile-actions{display:none}
+    @media(min-width:768px){
+      header{height:72px;padding:0 24px!important}
+      #workspace{min-height:0}
+      aside{width:340px!important;box-shadow:10px 0 30px rgba(2,6,23,.18)}
+      #asset-list{padding:12px}
+    }
     @media(max-width:767px){
       body{padding-bottom:env(safe-area-inset-bottom)}
-      header{padding:10px 12px!important}
-      header h1{font-size:14px}
+      header{height:64px;padding:8px 12px!important}
+      header h1{font-size:15px}
       header p{display:none}
-      header .hidden.md\:flex{display:flex!important;gap:8px!important}
-      #sim-btn{padding:8px!important}
+      #brand-mark{width:38px!important;height:38px!important;border-radius:11px!important}
+      #header-kpis{display:flex!important;align-items:center!important;gap:6px!important}
+      #header-kpis .desktop-kpi{display:none!important}
+      #sim-btn{width:40px;height:40px;padding:0!important;justify-content:center!important}
       #sim-btn span{display:none}
-      #network-status{display:none}
-      #workspace{display:grid!important;grid-template-columns:1fr!important;grid-template-rows:58% 42%!important;overflow:hidden!important}
-      aside{position:relative;width:100%!important;height:auto!important;min-height:180px;border-right:0;border-top:1px solid #334155;grid-row:2}
-      #mobile-sheet-toggle{display:block!important}
-      main{grid-row:1;min-height:0}
-      #asset-list{min-height:90px}
-      #alerts{top:8px;right:8px;width:min(205px,55vw);max-height:32%}
-      #timeline-panel{left:8px;top:8px;width:calc(100% - 16px);max-height:45%}
-      main>div.bottom-4{display:none}
+      #network-status,#session-clock{display:none!important}
+      #workspace{display:block!important;height:calc(100% - 64px)!important;overflow:hidden!important}
+      aside{position:fixed!important;left:8px!important;right:8px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;z-index:1700!important;width:auto!important;height:min(72vh,640px)!important;max-height:72vh!important;border:1px solid #475569!important;border-radius:16px!important;box-shadow:0 20px 60px rgba(2,6,23,.75)!important;transform:translateY(0);transition:transform .18s ease,opacity .18s ease}
+      body:not(.mobile-sheet-open) aside{display:none!important}
+      #mobile-sheet-toggle{display:none!important}
+      #mobile-sheet-close{display:flex!important}
+      main{width:100%!important;height:100%!important;min-height:0}
+      #asset-list{min-height:90px;max-height:none}
+      #alerts{display:none!important}
+      #timeline-panel{left:8px;top:8px;width:calc(100% - 16px);max-height:58%;border-radius:12px}
+      main>div.bottom-4{display:none!important}
       #detail-panel{max-height:45%;overflow:auto}
       button,.custom-marker{min-height:44px}
       .custom-marker{min-height:28px}
-      body.mobile-sheet-hidden #workspace{grid-template-rows:1fr!important}
-      body.mobile-sheet-hidden aside{display:none!important}
+      #map-controls,#map-state,#timeline-panel{display:none!important}
+      body.mobile-timeline-open #timeline-panel{display:block!important;position:fixed!important;left:8px!important;right:8px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;top:auto!important;width:auto!important;max-height:65vh!important;border-radius:16px!important;z-index:1750!important}
+      #mobile-nav{display:none!important}
+      #mobile-actions{display:block;position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:1850}
+      #mobile-actions-menu{position:absolute;right:0;bottom:64px;width:220px;padding:8px;border:1px solid #475569;border-radius:16px;background:rgba(15,23,42,.98);box-shadow:0 18px 50px rgba(2,6,23,.7);opacity:0;transform:translateY(12px) scale(.96);pointer-events:none;transition:.18s ease}
+      #mobile-actions.open #mobile-actions-menu{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+      #mobile-actions-menu button{display:flex;width:100%;min-height:48px;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:#e2e8f0;text-align:left;font-size:13px;font-weight:700}
+      #mobile-actions-menu button:active{background:#334155}
+      #mobile-actions-menu svg{width:18px;height:18px;color:#a5b4fc}
+      #mobile-actions-main{display:flex;width:56px;height:56px;align-items:center;justify-content:center;border:1px solid #818cf8;border-radius:50%;background:#4f46e5;color:white;box-shadow:0 10px 30px rgba(79,70,229,.45);transition:.18s ease}
+      #mobile-actions-main svg{width:24px;height:24px}
+      #mobile-actions.open #mobile-actions-main{transform:rotate(45deg);background:#334155;border-color:#64748b}
+      .leaflet-control-attribution{display:none!important}
     }
     @media(max-width:767px) and (orientation:landscape){
-      #workspace{grid-template-columns:minmax(0,62%) minmax(260px,38%)!important;grid-template-rows:1fr!important}
-      aside{grid-column:2;grid-row:1;border-top:0;border-left:1px solid #334155}
-      main{grid-column:1;grid-row:1}
+      aside{width:min(420px,58vw)!important;left:auto!important;right:8px!important;height:calc(100vh - 154px)!important;max-height:none!important}
+      body.mobile-timeline-open #timeline-panel{left:8px!important;width:min(420px,58vw)!important}
     }
     @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
     :focus-visible{outline:3px solid #a5b4fc!important;outline-offset:2px!important}
@@ -112,9 +134,9 @@
   </div>
 
   <!-- Top Navigation Bar -->
-  <header aria-label="CorridorX application header" class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 z-20">
+  <header aria-label="CorridorX application header" class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 z-20 backdrop-blur">
     <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center">
+      <div id="brand-mark" class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-950/40">
         <i data-lucide="globe" class="w-5 h-5 text-white"></i>
       </div>
       <div>
@@ -124,20 +146,20 @@
     </div>
 
     <!-- Live KPI Strip -->
-    <div class="hidden md:flex items-center gap-6 text-xs">
+    <div id="header-kpis" class="hidden md:flex items-center gap-6 text-xs">
       <div class="flex items-center gap-2" aria-live="polite">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
         <span class="text-slate-400">Live Tracking</span>
       </div>
-      <div>
+      <div class="desktop-kpi">
         <span class="text-slate-400">Active Fleet:</span>
         <span class="font-semibold text-amber-400 ml-1" id="kpi-fleet">0</span>
       </div>
-      <div>
+      <div class="desktop-kpi">
         <span class="text-slate-400">On-Duty Staff:</span>
         <span class="font-semibold text-emerald-400 ml-1" id="kpi-staff">0</span>
       </div>
-      <div>
+      <div class="desktop-kpi">
         <span class="text-slate-400">Alerts:</span>
         <span class="font-semibold text-rose-400 ml-1" id="kpi-alerts" aria-live="polite">0</span>
       </div>
@@ -157,6 +179,7 @@
 
     <!-- Left Sidebar -->
     <aside class="w-80 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 z-10">
+      <button id="mobile-sheet-close" type="button" onclick="toggleMobileSheet()" aria-label="Close assets panel" style="display:none" class="absolute right-3 top-3 z-10 h-10 w-10 items-center justify-center rounded-full border border-slate-600 bg-slate-800 text-slate-300">×</button>
 
       <!-- Mode Switcher Tabs -->
       <div class="grid grid-cols-3 p-2 gap-1 bg-slate-950/50 border-b border-slate-800 text-xs font-medium">
@@ -264,6 +287,25 @@
         </div>
       </div>
     </main>
+  </div>
+  <div id="mobile-actions" aria-label="Mobile quick actions">
+    <div id="mobile-actions-menu" role="menu">
+      <button type="button" role="menuitem" onclick="toggleMobileSheet(); closeMobileActions();" aria-label="Open assets">
+        <i data-lucide="panel-bottom"></i><span>Assets</span>
+      </button>
+      <button type="button" role="menuitem" onclick="fitAllAssets(); closeMobileActions();" aria-label="Fit all assets on map">
+        <i data-lucide="locate-fixed"></i><span>Fit map</span>
+      </button>
+      <button type="button" role="menuitem" onclick="toggleTimeline(); closeMobileActions();" aria-label="Open event timeline">
+        <i data-lucide="history"></i><span>Timeline</span>
+      </button>
+      <button type="button" role="menuitem" onclick="shareLocation(); closeMobileActions();" aria-label="Share phone location">
+        <i data-lucide="navigation"></i><span>My location</span>
+      </button>
+    </div>
+    <button id="mobile-actions-main" type="button" onclick="toggleMobileActions()" aria-label="Open quick actions" aria-expanded="false">
+      <i data-lucide="plus"></i>
+    </button>
   </div>
 
   <script>
