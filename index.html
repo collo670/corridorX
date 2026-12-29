@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ECA Logistics — Regional Control Tower</title>
   <!-- Tailwind CSS (bundled locally) -->
   <script src="vendor/tailwindcss.js"></script>
@@ -12,7 +12,9 @@
   <!-- Lucide Icons -->
   <script src="vendor/lucide.min.js"></script>
   <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#4f46e5" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
   <style>
     html, body, #map { height: 100%; margin: 0; }
@@ -37,6 +39,13 @@
       50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
     }
     #gate{position:fixed;inset:0;z-index:2000;background:#020617;display:flex;align-items:center;justify-content:center}
+    #app-splash{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;
+      background:#020617;transition:opacity .35s ease,visibility .35s ease}
+    #app-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}
+    .splash-lockup{display:flex;flex-direction:column;align-items:center;gap:22px}
+    .splash-lockup img:first-child{width:min(180px,42vw);height:auto;
+      filter:drop-shadow(0 18px 38px rgba(15,23,42,.55))}
+    .splash-lockup img:last-child{width:min(300px,68vw);height:auto}
     #alerts{position:absolute;top:10px;right:10px;z-index:500;width:250px;max-height:40%;overflow:auto}
     #app-status{position:fixed;left:50%;bottom:16px;z-index:2100;transform:translateX(-50%);
       max-width:min(520px,calc(100vw - 32px));display:none}
@@ -55,16 +64,17 @@
     }
     @media(max-width:767px){
       body{padding-bottom:env(safe-area-inset-bottom)}
-      header{height:64px;padding:8px 12px!important}
+      header{height:calc(64px + env(safe-area-inset-top));padding:calc(8px + env(safe-area-inset-top)) 12px 8px!important;
+        box-sizing:border-box;background:#0f172a!important}
       header h1{font-size:15px}
       header p{display:none}
-      #brand-mark{width:38px!important;height:38px!important;border-radius:11px!important}
+      #brand-mark{width:38px!important;height:38px!important;border-radius:11px!important;padding:0!important;background:transparent!important}
       #header-kpis{display:flex!important;align-items:center!important;gap:6px!important}
       #header-kpis .desktop-kpi{display:none!important}
       #sim-btn{width:40px;height:40px;padding:0!important;justify-content:center!important}
       #sim-btn span{display:none}
       #network-status,#session-clock{display:none!important}
-      #workspace{display:block!important;height:calc(100% - 64px)!important;overflow:hidden!important}
+      #workspace{display:block!important;height:calc(100% - 64px - env(safe-area-inset-top))!important;overflow:hidden!important}
       aside{position:fixed!important;left:8px!important;right:8px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;z-index:1700!important;width:auto!important;height:min(72vh,640px)!important;max-height:72vh!important;border:1px solid #475569!important;border-radius:16px!important;box-shadow:0 20px 60px rgba(2,6,23,.75)!important;transform:translateY(0);transition:transform .18s ease,opacity .18s ease}
       body:not(.mobile-sheet-open) aside{display:none!important}
       #mobile-sheet-toggle{display:none!important}
@@ -119,6 +129,22 @@
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-screen overflow-hidden font-sans">
   <a href="#workspace" class="skip-link">Skip to main workspace</a>
+  <div id="app-splash" role="status" aria-label="Loading CorridorX">
+    <div class="splash-lockup">
+      <img src="brand-icon.png" alt="CorridorX" />
+      <img src="brand-wordmark.png" alt="CorridorX Logistics Control Tower" />
+    </div>
+  </div>
+  <script>
+    (function () {
+      const splash = document.getElementById('app-splash');
+      const hideSplash = () => {
+        window.setTimeout(() => splash?.classList.add('is-ready'), 900);
+      };
+      if (document.readyState === 'complete') hideSplash();
+      else window.addEventListener('load', hideSplash, { once: true });
+    }());
+  </script>
   <div id="asset-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="truck-popup-title">
     <section id="asset-popup" class="p-4">
       <div class="flex items-start justify-between gap-4">
@@ -137,8 +163,8 @@
   <!-- Top Navigation Bar -->
   <header aria-label="CorridorX application header" class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 z-20 backdrop-blur">
     <div class="flex items-center gap-3">
-      <div id="brand-mark" class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-950/40">
-        <i data-lucide="globe" class="w-5 h-5 text-white"></i>
+      <div id="brand-mark" class="w-9 h-9 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-950/40 overflow-hidden">
+        <img src="brand-icon.png" alt="" class="w-full h-full object-cover" />
       </div>
       <div>
         <h1 class="font-bold text-base leading-tight tracking-tight">CorridorX Logistics</h1>
