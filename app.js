@@ -345,9 +345,7 @@ function updateInstallAction() {
   const installAction = document.getElementById('mobile-install-action');
   if (!installAction) return;
   const mobile = window.matchMedia('(max-width: 767px)').matches;
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  installAction.hidden = !mobile || isStandaloneApp() || (!deferredInstallPrompt && !ios);
+  installAction.hidden = !mobile || isStandaloneApp();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -370,8 +368,10 @@ async function installPwa() {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios) {
     showNotice('To install: tap Share, then Add to Home Screen.', 'success');
+  } else if (/Android/i.test(navigator.userAgent)) {
+    showNotice('To install: open your browser menu and choose Install app or Add to Home screen.', 'warning');
   } else {
-    showNotice('App installation is not available yet. Open this page over HTTPS and try again.', 'warning');
+    showNotice('Open CorridorX on Chrome or Edge over HTTPS, then use Install app.', 'warning');
   }
 }
 
