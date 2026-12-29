@@ -334,6 +334,62 @@ function closeMobileActions() {
   }
 }
 
+let deferredInstallPrompt = null;
+
+function isStandaloneApp() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+}
+
+function updateInstallAction() {
+  const installAction = document.getElementById('mobile-install-action');
+  if (!installAction) return;
+  const mobile = window.matchMedia('(max-width: 767px)').matches;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  installAction.hidden = !mobile || isStandaloneApp() || (!deferredInstallPrompt && !ios);
+  if (window.lucide) lucide.createIcons();
+}
+
+async function installPwa() {
+  if (isStandaloneApp()) {
+    showNotice('CorridorX is already installed.', 'success');
+    return;
+  }
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      showNotice('Installing CorridorX…', 'success');
+    }
+    deferredInstallPrompt = null;
+    updateInstallAction();
+    return;
+  }
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) {
+    showNotice('To install: tap Share, then Add to Home Screen.', 'success');
+  } else {
+    showNotice('App installation is not available yet. Open this page over HTTPS and try again.', 'warning');
+  }
+}
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  updateInstallAction();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallAction();
+  showNotice('CorridorX installed successfully.', 'success');
+});
+
+window.addEventListener('resize', updateInstallAction);
+updateInstallAction();
+
 function stopLocationTracking() {
   if (locationWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(locationWatchId);
   locationWatchId = null;
