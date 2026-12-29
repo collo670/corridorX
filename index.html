@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECA Logistics — Regional Control Tower</title>
+  <!-- Tailwind CSS (bundled locally) -->
+  <script src="vendor/tailwindcss.js"></script>
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="vendor/leaflet.css" />
+  <script src="vendor/leaflet.js"></script>
+  <!-- Lucide Icons -->
+  <script src="vendor/lucide.min.js"></script>
+  <link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#4f46e5" />
+<meta name="mobile-web-app-capable" content="yes" />
+  <style>
+    html, body, #map { height: 100%; margin: 0; }
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      border: 2px solid #ffffff;
+      color: white;
+      font-weight: 700;
+      font-size: 11px;
+      transition: transform 0.2s;
+    }
+    .custom-marker:hover { transform: scale(1.15); }
+    .pulse-ring {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+    #gate{position:fixed;inset:0;z-index:2000;background:#020617;display:flex;align-items:center;justify-content:center}
+    #alerts{position:absolute;top:10px;right:10px;z-index:500;width:250px;max-height:40%;overflow:auto}
+    #app-status{position:fixed;left:50%;bottom:16px;z-index:2100;transform:translateX(-50%);
+      max-width:min(520px,calc(100vw - 32px));display:none}
+    #network-status{position:absolute;right:16px;bottom:16px;z-index:600}
+    #map-state{position:absolute;left:50%;top:12px;z-index:600;transform:translateX(-50%);display:none}
+    #timeline-panel{position:absolute;left:16px;top:16px;z-index:500;width:min(340px,calc(100% - 32px));max-height:42%;display:none}
+    #timeline-list{max-height:240px;overflow:auto}
+    .mobile-sheet-toggle{display:none}
+    @media(max-width:767px){
+      body{padding-bottom:env(safe-area-inset-bottom)}
+      header{padding:10px 12px!important}
+      header h1{font-size:14px}
+      header p{display:none}
+      header .hidden.md\:flex{display:flex!important;gap:8px!important}
+      #sim-btn{padding:8px!important}
+      #sim-btn span{display:none}
+      #network-status{display:none}
+      #workspace{display:grid!important;grid-template-columns:1fr!important;grid-template-rows:58% 42%!important;overflow:hidden!important}
+      aside{position:relative;width:100%!important;height:auto!important;min-height:180px;border-right:0;border-top:1px solid #334155;grid-row:2}
+      #mobile-sheet-toggle{display:block!important}
+      main{grid-row:1;min-height:0}
+      #asset-list{min-height:90px}
+      #alerts{top:8px;right:8px;width:min(205px,55vw);max-height:32%}
+      #timeline-panel{left:8px;top:8px;width:calc(100% - 16px);max-height:45%}
+      main>div.bottom-4{display:none}
+      #detail-panel{max-height:45%;overflow:auto}
+      button,.custom-marker{min-height:44px}
+      .custom-marker{min-height:28px}
+      body.mobile-sheet-hidden #workspace{grid-template-rows:1fr!important}
+      body.mobile-sheet-hidden aside{display:none!important}
+    }
+    @media(max-width:767px) and (orientation:landscape){
+      #workspace{grid-template-columns:minmax(0,62%) minmax(260px,38%)!important;grid-template-rows:1fr!important}
+      aside{grid-column:2;grid-row:1;border-top:0;border-left:1px solid #334155}
+      main{grid-column:1;grid-row:1}
+    }
+    @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+    :focus-visible{outline:3px solid #a5b4fc!important;outline-offset:2px!important}
+    .skip-link{position:absolute;left:-9999px;top:8px;z-index:3000}
+    .skip-link:focus{left:8px;background:#312e81;color:white;padding:8px 12px;border-radius:6px}
+    .truck-marker{width:52px;height:52px;display:flex;align-items:center;justify-content:center;
+      filter:drop-shadow(0 3px 4px rgba(0,0,0,.75));transform-origin:center}
+    .truck-marker svg{width:48px;height:48px;overflow:visible}
+    .truck-marker.alert svg{filter:drop-shadow(0 0 4px #fb7185)}
+    #asset-popup-overlay{position:fixed;inset:0;z-index:1900;display:none;align-items:center;justify-content:center;
+      padding:20px;background:rgba(2,6,23,.72);backdrop-filter:blur(3px)}
+    #asset-popup-overlay.open{display:flex}
+    #asset-popup{width:min(720px,96vw);max-height:88vh;overflow:auto;border:1px solid #475569;
+      border-radius:14px;background:#0f172a;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+    #asset-popup .popup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    @media(max-width:640px){#asset-popup .popup-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:767px){.truck-marker{width:44px;height:44px}.truck-marker svg{width:42px;height:42px}}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    #session-clock{font-variant-numeric:tabular-nums}
+    #map-controls{position:absolute;right:16px;top:16px;z-index:500}
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col h-screen overflow-hidden font-sans">
+  <a href="#workspace" class="skip-link">Skip to main workspace</a>
+  <div id="asset-popup-overlay" role="dialog" aria-modal="true" aria-labelledby="truck-popup-title">
+    <section id="asset-popup" class="p-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <div id="truck-popup-kind" class="text-[10px] font-semibold uppercase tracking-wider text-amber-300"></div>
+          <h2 id="truck-popup-title" class="mt-1 text-xl font-bold text-white"></h2>
+          <p id="truck-popup-id" class="mt-1 font-mono text-xs text-slate-400"></p>
+        </div>
+        <button type="button" onclick="closeAssetPopup()" aria-label="Close truck information" class="rounded-md bg-slate-800 px-3 py-2 text-lg leading-none">×</button>
+      </div>
+      <div id="truck-popup-status" class="mt-3"></div>
+      <div id="truck-popup-grid" class="popup-grid mt-4"></div>
+    </section>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header aria-label="CorridorX application header" class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center">
+        <i data-lucide="globe" class="w-5 h-5 text-white"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-base leading-tight tracking-tight">CorridorX Logistics</h1>
+        <p class="text-xs text-slate-400">East & Central Africa Control Tower • 7 Countries</p>
+      </div>
+    </div>
+
+    <!-- Live KPI Strip -->
+    <div class="hidden md:flex items-center gap-6 text-xs">
+      <div class="flex items-center gap-2" aria-live="polite">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+        <span class="text-slate-400">Live Tracking</span>
+      </div>
+      <div>
+        <span class="text-slate-400">Active Fleet:</span>
+        <span class="font-semibold text-amber-400 ml-1" id="kpi-fleet">0</span>
+      </div>
+      <div>
+        <span class="text-slate-400">On-Duty Staff:</span>
+        <span class="font-semibold text-emerald-400 ml-1" id="kpi-staff">0</span>
+      </div>
+      <div>
+        <span class="text-slate-400">Alerts:</span>
+        <span class="font-semibold text-rose-400 ml-1" id="kpi-alerts" aria-live="polite">0</span>
+      </div>
+      <button onclick="toggleSimulation()" id="sim-btn" aria-label="Pause simulation" class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-1.5 transition">
+        <i data-lucide="pause" class="w-3.5 h-3.5 text-amber-400"></i>
+        <span>Pause Updates</span>
+      </button>
+      <div id="network-status" role="status" aria-live="polite" class="relative right-auto bottom-auto rounded-full border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] text-emerald-300">Online</div>
+      <div id="session-clock" class="text-slate-400">Session 00:00</div>
+    </div>
+  </header>
+<div id="app-status" role="status" aria-live="polite" class="rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-xs shadow-xl"></div>
+
+  <!-- Main Workspace -->
+  <button id="mobile-sheet-toggle" type="button" onclick="toggleMobileSheet()" aria-expanded="true" aria-controls="workspace" class="mobile-sheet-toggle bg-slate-800 border-b border-slate-700 py-2 text-xs font-semibold">Hide assets</button>
+  <div id="workspace" class="flex flex-1 overflow-hidden">
+
+    <!-- Left Sidebar -->
+    <aside class="w-80 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 z-10">
+
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-3 p-2 gap-1 bg-slate-950/50 border-b border-slate-800 text-xs font-medium">
+        <button onclick="setMode('all')" id="tab-all" role="tab" aria-selected="true" class="py-2 rounded-md bg-indigo-600 text-white transition">All</button>
+        <button onclick="setMode('fleet')" id="tab-fleet" role="tab" aria-selected="false" class="py-2 rounded-md text-slate-400 hover:bg-slate-800 transition">Fleet</button>
+        <button onclick="setMode('workers')" id="tab-workers" role="tab" aria-selected="false" class="py-2 rounded-md text-slate-400 hover:bg-slate-800 transition">Workers</button>
+      </div>
+
+      <div class="flex gap-1 px-2 pt-2 text-xs"><button onclick="shareLocation()" class="flex-1 py-1.5 rounded bg-emerald-700">Track this phone</button>
+<button onclick="toggleSimulation()" aria-label="Pause or resume updates" class="md:hidden px-2 rounded bg-slate-800">Pause/Run</button><button onclick="resetWorkspace()" class="px-2 rounded bg-slate-800">Clear workspace</button></div>
+      <button type="button" onclick="toggleTimeline()" class="m-3 mt-2 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-semibold">Event timeline</button>
+<!-- Country Filter -->
+      <div class="p-3 border-b border-slate-800 space-y-2">
+        <div>
+          <label for="asset-search" class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Search assets</label>
+          <input id="asset-search" type="search" oninput="renderAll()" placeholder="ID, name, route, role..." class="w-full rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200" />
+        </div>
+        <label for="country-filter" class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Filter by Country (7)</label>
+        <select id="country-filter" onchange="renderAll()" class="w-full bg-slate-800 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="ALL">All 7 Countries</option>
+          <option value="Tanzania">Tanzania (HQ — Dar es Salaam)</option>
+          <option value="Kenya">Kenya (Mombasa / Nairobi)</option>
+          <option value="Uganda">Uganda (Kampala)</option>
+          <option value="Rwanda">Rwanda (Kigali)</option>
+          <option value="Burundi">Burundi (Bujumbura)</option>
+          <option value="DRC">DR Congo (Lubumbashi / Goma)</option>
+          <option value="Zambia">Zambia (Lusaka / Ndola)</option>
+        </select>
+        <div>
+          <label for="status-filter" class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1.5 font-semibold">Status</label>
+          <select id="status-filter" onchange="renderAll()" class="w-full rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-200">
+            <option value="ALL">All statuses</option>
+            <option value="In Transit">In Transit</option>
+            <option value="Customs Hold">Customs Hold</option>
+            <option value="Delayed">Delayed</option>
+            <option value="On Duty">On Duty</option>
+            <option value="Alert">Alert</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-slate-400">
+          <span id="filter-count" aria-live="polite">0 matches</span>
+          <button type="button" onclick="clearFilters()" class="rounded bg-slate-700 px-2 py-1 text-slate-200">Clear filters</button>
+        </div>
+      </div>
+
+      <!-- Asset List -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-2" id="asset-list">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Selected Asset Detail Drawer -->
+      <div id="detail-panel" class="hidden border-t border-slate-700 bg-slate-800/90 p-3 text-xs space-y-2">
+        <div class="flex items-start justify-between">
+          <div>
+            <span id="detail-badge" class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase mb-1"></span>
+            <h3 id="detail-title" class="font-bold text-sm text-white"></h3>
+            <p id="detail-sub" class="text-slate-400"></p>
+          </div>
+          <button onclick="closeDetail()" aria-label="Close asset details" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i></button>
+        </div>
+        <div id="detail-stats" class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700/80"></div>
+        <label id="hold-reason-label" for="hold-reason" class="block text-slate-400">Reason</label>
+        <input id="hold-reason" type="text" maxlength="120" placeholder="e.g. Documentation review" class="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-white" />
+        <button id="hold-btn" onclick="toggleHold()" class="w-full py-1.5 rounded bg-slate-700"></button>
+      </div>
+    </aside>
+
+    <!-- Map Canvas -->
+    <main class="flex-1 relative" aria-label="Corridor operations map">
+<div id="alerts" aria-live="polite" aria-label="Active alerts" class="bg-slate-900/90 border border-slate-700 rounded-lg p-2 text-xs"></div>
+      <div id="map-state" role="status" class="rounded border border-amber-500/60 bg-slate-950/95 px-3 py-2 text-xs text-amber-200">Map tiles unavailable offline</div>
+      <div id="map" class="w-full h-full"></div>
+      <div id="map-controls" class="flex gap-1">
+        <button type="button" onclick="fitAllAssets()" class="rounded bg-slate-900/95 border border-slate-700 px-2 py-1 text-[10px]">Fit all</button>
+        <button type="button" onclick="resetMapView()" class="rounded bg-slate-900/95 border border-slate-700 px-2 py-1 text-[10px]">Reset view</button>
+      </div>
+      <section id="timeline-panel" aria-labelledby="timeline-title" class="rounded-lg border border-slate-700 bg-slate-950/95 p-3 text-xs shadow-xl">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="timeline-title" class="font-bold text-sm">Operational event timeline</h2>
+          <div class="flex gap-1">
+            <button type="button" onclick="exportTimeline()" class="rounded bg-slate-700 px-2 py-1 text-[10px]">Export</button>
+            <button type="button" onclick="toggleTimeline()" aria-label="Close timeline" class="rounded px-2 py-1 text-slate-400">×</button>
+          </div>
+        </div>
+        <div id="timeline-list" class="mt-2 space-y-2"></div>
+      </section>
+      <!-- Map Legend -->
+      <div class="absolute bottom-4 right-4 z-[400] bg-slate-900/90 backdrop-blur border border-slate-700 rounded-lg p-3 text-xs space-y-1.5 shadow-xl">
+        <div class="font-semibold text-slate-300 mb-1">Map Legend</div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-amber-500 border border-white"></span>
+          <span class="text-slate-300">External Fleet (Active)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-rose-500 border border-white"></span>
+          <span class="text-slate-300">Fleet Alert / Customs Hold</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-emerald-500 border border-white"></span>
+          <span class="text-slate-300">Internal Worker (Geolocated)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-4 h-0.5 bg-indigo-400 inline-block"></span>
+          <span class="text-slate-300">Regional Transit Corridor</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // 1. Initialize Map centered on East & Central Africa
+    const map = L.map('map', { zoomControl: true }).setView([-6.4, 34.9], 6);
+
+    // Satellite imagery (Esri World Imagery) with place-name labels
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+    const imageryLayer = L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+      maxZoom: 18
+    }).addTo(map);
+    L.tileLayer(esri + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
+
+    let tileErrorCount = 0;
+    imageryLayer.on('tileerror', () => {
+      tileErrorCount += 1;
+      const state = document.getElementById('map-state');
+      if (state) state.style.display = 'block';
+    });
+    imageryLayer.on('tileload', () => {
+      tileErrorCount = Math.max(0, tileErrorCount - 1);
+      const state = document.getElementById('map-state');
+      if (state && tileErrorCount === 0) state.style.display = 'none';
+    });
+
+    function updateNetworkStatus() {
+      const status = document.getElementById('network-status');
+      const mapState = document.getElementById('map-state');
+      const online = navigator.onLine;
+      if (status) {
+        status.textContent = online ? 'Online' : 'Offline';
+        status.className = `relative right-auto bottom-auto rounded-full border px-2 py-1 text-[10px] ${online ? 'border-slate-700 bg-slate-950 text-emerald-300' : 'border-amber-500 bg-slate-950 text-amber-300'}`;
+      }
+      if (mapState) mapState.style.display = online ? (tileErrorCount ? 'block' : 'none') : 'block';
+      if (!online && mapState) mapState.textContent = 'Offline: satellite map tiles may be unavailable';
+      if (online && mapState) mapState.textContent = 'Map tiles unavailable';
+    }
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
+    updateNetworkStatus();
+
+    // 2. Define the 7 Country Hubs & Transit Corridors
+    const hubs = {
+      dar: [-6.7924, 39.2083],
+      mombasa: [-4.0435, 39.6682],
+      nairobi: [-1.2921, 36.8219],
+      kampala: [0.3476, 32.5825],
+      kigali: [-1.9441, 30.0619],
+      bujumbura: [-3.3614, 29.3599],
+      goma: [-1.6777, 29.2285],
+      lubumbashi: [-11.6609, 27.4794],
+      lusaka: [-15.3875, 28.3228],
+      dodoma: [-6.1630, 35.7516],
+      tunduma: [-9.3000, 32.7667]
+    };
+
+    const corridors = [
+      [hubs.dar, hubs.dodoma, hubs.kigali],         // Central Corridor (TZ -> RW)
+      [hubs.dodoma, hubs.bujumbura],                // Central Corridor (TZ -> BI)
+      [hubs.dar, hubs.tunduma, hubs.lusaka],        // Dar Corridor (TZ -> ZM)
+      [hubs.tunduma, hubs.lubumbashi],              // TZ -> DRC
+      [hubs.mombasa, hubs.nairobi, hubs.kampala],   // Northern Corridor (KE -> UG)
+      [hubs.kampala, hubs.kigali, hubs.goma]        // UG -> RW -> DRC
+    ];
+
+    corridors.forEach(line => {
+      L.polyline(line, { color: '#818cf8', weight: 2, opacity: 0.45, dashArray: '6, 6' }).addTo(map);
+    });
+
+    // 3. Mock Data: External Fleet Management System
+    const fleetData = [
+      {
+        id: 'TRK-TZ-104', type: 'fleet', name: 'Scania R500 (T 412 DQX)',
+        country: 'Tanzania', route: 'Dar es Salaam → Kigali',
+        cargo: 'Solar Inverters (18t)', driver: 'Juma Bakari',
+        status: 'In Transit', speed: 68, fuel: 74, temp: 'Ambient',
+        lat: -5.85, lng: 34.40, dLat: 0.015, dLng: -0.020
+      },
+      {
+        id: 'TRK-KE-209', type: 'fleet', name: 'Mercedes Actros (KDA 883L)',
+        country: 'Kenya', route: 'Mombasa → Kampala',
+        cargo: 'Medical Supplies (Reefer)', driver: 'Samuel Ochieng',
+        status: 'In Transit', speed: 72, fuel: 61, temp: '4.2°C',
+        lat: -0.65, lng: 35.10, dLat: 0.012, dLng: -0.022
+      },
+      {
+        id: 'TRK-UG-311', type: 'fleet', name: 'Volvo FH16 (UBF 219T)',
+        country: 'Uganda', route: 'Kampala → Goma',
+        cargo: 'Construction Steel (24t)', driver: 'Moses Kato',
+        status: 'Customs Hold', speed: 0, fuel: 48, temp: 'Ambient',
+        lat: -1.25, lng: 29.95, dLat: 0, dLng: 0
+      },
+      {
+        id: 'TRK-RW-402', type: 'fleet', name: 'DAF XF (RAE 550C)',
+        country: 'Rwanda', route: 'Kigali → Bujumbura',
+        cargo: 'Consumer Electronics', driver: 'Eric Niyonzima',
+        status: 'In Transit', speed: 54, fuel: 82, temp: 'Ambient',
+        lat: -2.65, lng: 29.68, dLat: -0.014, dLng: -0.008
+      },
+      {
+        id: 'TRK-BI-508', type: 'fleet', name: 'MAN TGX (BI 9041 A)',
+        country: 'Burundi', route: 'Bujumbura → Kigoma',
+        cargo: 'Agricultural Fertilizer', driver: 'Jean-Paul Habimana',
+        status: 'In Transit', speed: 45, fuel: 55, temp: 'Ambient',
+        lat: -4.05, lng: 29.48, dLat: -0.010, dLng: 0.004
+      },
+      {
+        id: 'TRK-CD-615', type: 'fleet', name: 'Scania G460 (CD 7742 KT)',
+        country: 'DRC', route: 'Lubumbashi → Dar es Salaam',
+        cargo: 'Copper Cathodes (28t)', driver: 'Patrice Kabamba',
+        status: 'Delayed', speed: 12, fuel: 29, temp: 'Ambient',
+        lat: -9.85, lng: 31.15, dLat: 0.005, dLng: 0.008
+      },
+      {
+        id: 'TRK-ZM-701', type: 'fleet', name: 'Mercedes Arocs (BAZ 4410)',
+        country: 'Zambia', route: 'Lusaka → Tunduma',
+        cargo: 'Mining Spare Parts', driver: 'Chanda Mulenga',
+        status: 'In Transit', speed: 65, fuel: 67, temp: 'Ambient',
+        lat: -12.60, lng: 30.80, dLat: 0.018, dLng: 0.010
+      }
+    ];
+
+    // 4. Mock Data: Internal Workers Geolocator System
+    const workersData = [
+      {
+        id: 'WRK-TZ-01', type: 'worker', name: 'Amina Hassan',
+        role: 'Regional Port Coordinator', country: 'Tanzania',
+        location: 'Dar es Salaam Port (Gate 3)', status: 'On Duty',
+        battery: 88, lastPing: 'Just now',
+        lat: -6.82, lng: 39.29, dLat: 0.002, dLng: -0.001
+      },
+      {
+        id: 'WRK-KE-02', type: 'worker', name: 'Grace Wanjiku',
+        role: 'Customs Clearance Officer', country: 'Kenya',
+        location: 'Mombasa CFS Hub', status: 'On Duty',
+        battery: 72, lastPing: '1 min ago',
+        lat: -4.02, lng: 39.63, dLat: -0.001, dLng: 0.002
+      },
+      {
+        id: 'WRK-UG-03', type: 'worker', name: 'David Mukasa',
+        role: 'Border Compliance Agent', country: 'Uganda',
+        location: 'Katuna / Gatuna Border Post', status: 'Alert',
+        battery: 19, lastPing: '2 mins ago',
+        lat: -1.43, lng: 30.01, dLat: 0.001, dLng: 0.001
+      },
+      {
+        id: 'WRK-RW-04', type: 'worker', name: 'Claire Uwimana',
+        role: 'Warehouse Supervisor', country: 'Rwanda',
+        location: 'Kigali Logistics Platform', status: 'On Duty',
+        battery: 94, lastPing: 'Just now',
+        lat: -1.96, lng: 30.12, dLat: 0.001, dLng: -0.001
+      },
+      {
+        id: 'WRK-BI-05', type: 'worker', name: 'Olivier Ndayishimiye',
+        role: 'Field Inspector', country: 'Burundi',
+        location: 'Bujumbura Port Depot', status: 'On Duty',
+        battery: 63, lastPing: '3 mins ago',
+        lat: -3.38, lng: 29.35, dLat: -0.001, dLng: 0.001
+      },
+      {
+        id: 'WRK-CD-06', type: 'worker', name: 'Jacques Tshisekedi',
+        role: 'Fleet Escort Supervisor', country: 'DRC',
+        location: 'Lubumbashi Freight Yard', status: 'On Duty',
+        battery: 81, lastPing: 'Just now',
+        lat: -11.67, lng: 27.50, dLat: 0.002, dLng: 0.001
+      },
+      {
+        id: 'WRK-ZM-07', type: 'worker', name: 'Mwansa Banda',
+        role: 'Border Dispatch Lead', country: 'Zambia',
+        location: 'Tunduma / Nakonde Crossing', status: 'On Duty',
+        battery: 57, lastPing: '1 min ago',
+        lat: -9.32, lng: 32.76, dLat: 0.001, dLng: -0.002
+      }
+    ];
+
+    let currentMode = 'all'; // 'all' | 'fleet' | 'workers'
+    let simRunning = true;
+    let selectedId = null;
+    const markers = {};
+
+    function getFilteredItems() {
+      const country = document.getElementById('country-filter').value;
+      const status = document.getElementById('status-filter')?.value || 'ALL';
+      const search = (document.getElementById('asset-search')?.value || '').trim().toLowerCase();
+      let items = [];
+      if (currentMode === 'all' || currentMode === 'fleet') items = items.concat(fleetData);
+      if (currentMode === 'all' || currentMode === 'workers') items = items.concat(workersData);
+      if (country !== 'ALL') items = items.filter(i => i.country === country);
+      if (status !== 'ALL') items = items.filter(i => i.status === status);
+      if (search) items = items.filter(i => [
+        i.id, i.name, i.country, i.status, i.route, i.role, i.driver
+      ].some(value => String(value || '').toLowerCase().includes(search)));
+      return items;
+    }
+
+    function clearFilters() {
+      document.getElementById('asset-search').value = '';
+      document.getElementById('country-filter').value = 'ALL';
+      document.getElementById('status-filter').value = 'ALL';
+      renderAll();
+    }
+
+    function fitAllAssets() {
+      const items = getFilteredItems();
+      if (!items.length) return;
+      map.fitBounds(items.map(item => [item.lat, item.lng]), { padding: [30, 30], maxZoom: 10 });
+    }
+
+    function resetMapView() {
+      map.setView([-6.4, 34.9], 6);
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      ['all', 'fleet', 'workers'].forEach(m => {
+        const btn = document.getElementById(`tab-${m}`);
+        if (btn) btn.setAttribute('aria-selected', m === mode ? 'true' : 'false');
+        if (m === mode) {
+          btn.className = 'py-2 rounded-md bg-indigo-600 text-white transition';
+        } else {
+          btn.className = 'py-2 rounded-md text-slate-400 hover:bg-slate-800 transition';
+        }
+      });
+      renderAll();
+    }
+
+    function createIcon(item) {
+      if (item.type === 'fleet') {
+        const alert = ['Customs Hold', 'Delayed'].includes(item.status);
+        const heading = (item.dLat || item.dLng) ? Math.atan2(item.dLng || 0, item.dLat || 0) * 180 / Math.PI : 0;
+        const statusColour = alert ? '#fb7185' : item.status === 'In Transit' ? '#22c55e' : '#f59e0b';
+        return L.divIcon({
+          className: '',
+          html: `<div class="truck-marker ${alert ? 'alert' : ''}" style="transform:rotate(${heading}deg)" title="${item.id} - ${item.name}">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <ellipse cx="32" cy="32" rx="18" ry="29" fill="#0f172a" stroke="${statusColour}" stroke-width="3"/>
+              <rect x="20" y="5" width="24" height="17" rx="5" fill="#64748b" stroke="#e2e8f0" stroke-width="2"/>
+              <rect x="22" y="8" width="20" height="8" rx="3" fill="#bae6fd"/>
+              <rect x="18" y="24" width="28" height="31" rx="4" fill="#d97706" stroke="#fef3c7" stroke-width="2"/>
+              <path d="M18 36h28M18 45h28" stroke="#92400e" stroke-width="2"/>
+              <rect x="20" y="52" width="5" height="7" rx="2" fill="#111827"/>
+              <rect x="39" y="52" width="5" height="7" rx="2" fill="#111827"/>
+            </svg>
+          </div>`,
+          iconSize: [52, 52],
+          iconAnchor: [26, 26]
+        });
+      }
+      const isAlert = item.status === 'Customs Hold' || item.status === 'Delayed' || item.status === 'Alert';
+      let bg = 'bg-emerald-500 pulse-ring';
+      let label = 'W';
+      if (isAlert) {
+        bg = 'bg-rose-500';
+      }
+      return L.divIcon({
+        className: '',
+        html: `<div class="custom-marker w-7 h-7 ${bg}">${label}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+    }
+
+    function closeAssetPopup() {
+      document.getElementById('asset-popup-overlay').classList.remove('open');
+    }
+
+    function openTruckPopup(item) {
+      if (item.type !== 'fleet') return;
+      const overlay = document.getElementById('asset-popup-overlay');
+      document.getElementById('truck-popup-kind').textContent = 'Fleet vehicle';
+      document.getElementById('truck-popup-title').textContent = item.name;
+      document.getElementById('truck-popup-id').textContent = item.id;
+      const status = document.getElementById('truck-popup-status');
+      status.className = `mt-3 inline-block rounded-full px-3 py-1 text-xs font-semibold ${
+        item.status === 'Customs Hold' || item.status === 'Delayed' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'
+      }`;
+      status.textContent = item.status;
+
+      const fields = [
+        ['Country', item.country], ['Route', item.route], ['Cargo', item.cargo],
+        ['Driver', item.driver], ['Speed', `${item.speed} km/h`], ['Fuel', `${item.fuel}%`],
+        ['Cargo temperature', item.temp], ['Vehicle / plate', item.name],
+        ['Coordinates', `${Number(item.lat).toFixed(5)}, ${Number(item.lng).toFixed(5)}`],
+        ['Movement', item.dLat === 0 && item.dLng === 0 ? 'Stationary' : 'Moving'],
+        ['Asset ID', item.id], ['Type', 'External fleet']
+      ];
+      document.getElementById('truck-popup-grid').innerHTML = fields.map(([label, value]) =>
+        `<div class="rounded-lg border border-slate-700 bg-slate-900/80 p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">${label}</div>
+          <div class="mt-1 break-words font-semibold text-slate-100">${String(value ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}</div>
+        </div>`).join('');
+      overlay.classList.add('open');
+    }
+
+    document.getElementById('asset-popup-overlay').addEventListener('click', event => {
+      if (event.target.id === 'asset-popup-overlay') closeAssetPopup();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeAssetPopup();
+    });
+
+    function selectAsset(id) {
+      selectedId = id;
+      const item = [...fleetData, ...workersData].find(i => i.id === id);
+      if (!item) return;
+
+      map.flyTo([item.lat, item.lng], item.type === 'fleet' ? 15 : 13, { duration: 0.8 });
+
+      const panel = document.getElementById('detail-panel');
+      const badge = document.getElementById('detail-badge');
+      const title = document.getElementById('detail-title');
+      const sub = document.getElementById('detail-sub');
+      const stats = document.getElementById('detail-stats');
+
+      panel.classList.remove('hidden');
+      const isFleet = item.type === 'fleet';
+      badge.textContent = isFleet ? `Fleet • ${item.status}` : `Worker • ${item.status}`;
+      badge.className = `inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase mb-1 ${
+        isFleet ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
+      }`;
+
+      title.textContent = item.name;
+      sub.textContent = isFleet ? `${item.country} • ${item.route}` : `${item.country} • ${item.role}`;
+
+      if (isFleet) {
+        openTruckPopup(item);
+        stats.innerHTML = `
+          <div class="bg-slate-900/70 p-2 rounded"><div class="text-slate-400">Speed</div><div class="font-semibold">${item.speed} km/h</div></div>
+          <div class="bg-slate-900/70 p-2 rounded"><div class="text-slate-400">Fuel Level</div><div class="font-semibold">${item.fuel}%</div></div>
+          <div class="bg-slate-900/70 p-2 rounded"><div class="text-slate-400">Driver</div><div class="font-semibold">${item.driver}</div></div>
+          <div class="bg-slate-900/70 p-2 rounded"><div class="text-slate-400">Cargo Temp</div><div class="font-semibold">${item.temp}</div></div>
+          <div class="bg-slate-900/70 p-2 rounded col-span-2"><div class="text-slate-400">Payload</div><div class="font-semibold">${item.cargo}</div></div>
+        `;
+      } else {
+        stats.innerHTML = `
+          <div class="bg-slate-900/70 p-2 rounded"><div class="text-slate-400">Device Battery</div><div class="font-semibold ${item.battery < 25 ? 'text-rose-400' : ''}">${item.battery}%</div></div>
+          <div class="bg-slate-900/70 p-2 rounded"><div class="text-slate-400">Last Ping</div><div class="font-semibold">${item.lastPing}</div></div>
+          <div class="bg-slate-900/70 p-2 rounded col-span-2"><div class="text-slate-400">Geofence / Location</div><div class="font-semibold">${item.location}</div></div>
+          <div class="bg-slate-900/70 p-2 rounded col-span-2"><div class="text-slate-400">Coordinates</div><div class="font-mono text-[11px]">${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}</div></div>
+        `;
+      }
+      renderAll();
+    }
+
+    function closeDetail() {
+      selectedId = null;
+      document.getElementById('detail-panel').classList.add('hidden');
+      renderAll();
+    }
+
+    function renderAll() {
+      const items = getFilteredItems();
+
+      // Update KPIs
+      document.getElementById('kpi-fleet').textContent = fleetData.length;
+      document.getElementById('kpi-staff').textContent = workersData.length;
+      document.getElementById('kpi-alerts').textContent =
+        [...fleetData, ...workersData].filter(i => ['Customs Hold', 'Delayed', 'Alert'].includes(i.status)).length;
+
+      // Clear old markers not in filter
+      Object.keys(markers).forEach(id => {
+        if (!items.some(i => i.id === id)) {
+          map.removeLayer(markers[id]);
+          delete markers[id];
+        }
+      });
+
+      // Add/Update markers
+      items.forEach(item => {
+        if (markers[item.id]) {
+          markers[item.id].setLatLng([item.lat, item.lng]);
+          markers[item.id].setIcon(createIcon(item));
+        } else {
+          const m = L.marker([item.lat, item.lng], { icon: createIcon(item) })
+            .addTo(map)
+            .on('click', () => selectAsset(item.id));
+          markers[item.id] = m;
+        }
+      });
+
+      // Render Sidebar List
+      const list = document.getElementById('asset-list');
+      const count = document.getElementById('filter-count');
+      if (count) count.textContent = `${items.length} match${items.length === 1 ? '' : 'es'}`;
+      if (!items.length) {
+        list.innerHTML = '<div class="rounded border border-slate-700 p-3 text-xs text-slate-400">No assets match filters. Clear filters or change the search.</div>';
+        return;
+      }
+      list.innerHTML = items.map(item => {
+        const isAlert = ['Customs Hold', 'Delayed', 'Alert'].includes(item.status);
+        const isSelected = selectedId === item.id;
+        return `
+          <button onclick="selectAsset('${item.id}')" aria-label="${item.type === 'fleet' ? 'Fleet' : 'Worker'} ${item.id}, ${item.name}, status ${item.status}" class="w-full text-left p-2.5 rounded-lg border transition ${
+            isSelected
+              ? 'bg-indigo-600/20 border-indigo-500'
+              : 'bg-slate-800/60 border-slate-700/60 hover:bg-slate-800'
+          }">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-mono text-slate-400">${item.id}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                isAlert
+                  ? 'bg-rose-500/20 text-rose-300'
+                  : item.type === 'fleet'
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'bg-emerald-500/20 text-emerald-300'
+              }">${item.status}</span>
+            </div>
+            <div class="font-semibold text-xs text-slate-100 truncate">${item.name}</div>
+            <div class="text-[11px] text-slate-400 flex items-center justify-between mt-1">
+              <span>${item.country}</span>
+              <span>${item.type === 'fleet' ? item.speed + ' km/h' : item.battery + '% bat'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleSimulation() {
+      simRunning = !simRunning;
+      const btn = document.getElementById('sim-btn');
+      btn.innerHTML = simRunning
+        ? '<i data-lucide="pause" class="w-3.5 h-3.5 text-amber-400"></i><span>Pause Updates</span>'
+        : '<i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i><span>Resume Updates</span>';
+      btn.setAttribute('aria-label', simRunning ? 'Pause simulation' : 'Resume simulation');
+      lucide.createIcons();
+    }
+
+    // 5. Simulate Live Movement every 2 seconds
+    setInterval(() => {
+      if (!simRunning) return;
+      [...fleetData, ...workersData].forEach(item => {
+        item.lat += item.dLat * (Math.random() * 0.6 + 0.7);
+        item.lng += item.dLng * (Math.random() * 0.6 + 0.7);
+        if (item.lat < -17 || item.lat > 3) {
+          item.lat = Math.max(-17, Math.min(3, item.lat));
+          item.dLat *= -1;
+        }
+        if (item.lng < 27 || item.lng > 41) {
+          item.lng = Math.max(27, Math.min(41, item.lng));
+          item.dLng *= -1;
+        }
+        // Gentle bounce back inside region
+        if (Math.random() < 0.05) {
+          item.dLat *= -1;
+          item.dLng *= -1;
+        }
+      });
+      renderAll();
+    }, 2000);
+
+    // Initialize
+    lucide.createIcons();
+    renderAll();
+    const sessionStartedAt = Date.now();
+    setInterval(() => {
+      const elapsed = Math.floor((Date.now() - sessionStartedAt) / 1000);
+      const minutes = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const seconds = String(elapsed % 60).padStart(2, '0');
+      const clock = document.getElementById('session-clock');
+      if (clock) clock.textContent = `Session ${minutes}:${seconds}`;
+    }, 1000);
+  </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(registration => {
+          console.log('PWA Service Worker registered');
+          registration.addEventListener('updatefound', () => {
+            const worker = registration.installing;
+            if (!worker) return;
+            worker.addEventListener('statechange', () => {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                const notice = document.getElementById('app-status');
+                if (notice) {
+                  notice.textContent = 'A new application update is ready. Reload to apply it.';
+                  notice.className = 'rounded-lg border border-indigo-500 bg-slate-900 px-4 py-3 text-xs shadow-xl';
+                  notice.style.display = 'block';
+                }
+              }
+            });
+          });
+        })
+        .catch((err) => {
+          console.error('SW registration failed:', err);
+          const notice = document.getElementById('app-status');
+          if (notice) {
+            notice.textContent = 'Offline/PWA features are unavailable for this origin.';
+            notice.className = 'rounded-lg border border-amber-500 bg-slate-900 px-4 py-3 text-xs shadow-xl';
+            notice.style.display = 'block';
+          }
+        });
+    });
+  }
+</script>
+
+<script src="app.js"></script>
+</body>
+</html>

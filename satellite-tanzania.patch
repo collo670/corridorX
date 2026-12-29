@@ -1,0 +1,43 @@
+diff -ru a/index.html b/index.html
+--- a/index.html	2026-12-24 08:09:55.267752668 +0000
++++ b/index.html	2026-12-24 08:09:55.292483544 +0000
+@@ -165,13 +165,15 @@
+ 
+   <script>
+     // 1. Initialize Map centered on East & Central Africa
+-    const map = L.map('map', { zoomControl: true }).setView([-4.5, 31.5], 5);
++    const map = L.map('map', { zoomControl: true }).setView([-6.4, 34.9], 6);
+ 
+-    // Dark-mode CartoDB basemap
+-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+-      attribution: '&copy; OpenStreetMap &copy; CARTO',
++    // Satellite imagery (Esri World Imagery) with place-name labels
++    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
++    L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {
++      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+       maxZoom: 18
+     }).addTo(map);
++    L.tileLayer(esri + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
+ 
+     // 2. Define the 7 Country Hubs & Transit Corridors
+     const hubs = {
+@@ -357,7 +359,7 @@
+       const item = [...fleetData, ...workersData].find(i => i.id === id);
+       if (!item) return;
+ 
+-      map.flyTo([item.lat, item.lng], 7, { duration: 0.8 });
++      map.flyTo([item.lat, item.lng], item.type === 'fleet' ? 15 : 13, { duration: 0.8 });
+ 
+       const panel = document.getElementById('detail-panel');
+       const badge = document.getElementById('detail-badge');
+diff -ru a/sw.js b/sw.js
+--- a/sw.js	2026-12-24 08:09:55.270400335 +0000
++++ b/sw.js	2026-12-24 08:09:55.292577639 +0000
+@@ -9,6 +9,7 @@
+ // Network first, cached copy when offline.
+ self.addEventListener('fetch', e => {
+   if (e.request.method !== 'GET') return;
++  if (e.request.url.includes('arcgisonline.com')) return; // do not store imagery offline
+   e.respondWith(fetch(e.request).then(r => {
+     const copy = r.clone();
+     caches.open(CACHE).then(c => c.put(e.request, copy));
