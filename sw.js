@@ -1,4 +1,4 @@
-const CACHE = 'corridorx-v5';
+const CACHE = 'corridorx-v6';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'brand-icon.png', 'brand-wordmark.png',
   'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/lucide.min.js', 'vendor/tailwindcss.js'];
 const MAP_TILE_HOST = 'server.arcgisonline.com';
